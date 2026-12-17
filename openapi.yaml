@@ -38,6 +38,7 @@ paths:
                     id: {type: string}
                     name: {type: string}
                     configured: {type: boolean}
+                    web: {type: boolean, description: Coleta de IP pela página pública habilitada.}
                     accepts:
                       type: array
                       items: {type: string, enum: [ipv4, ipv6, domain, md5, sha1, sha256]}
@@ -313,6 +314,17 @@ components:
               name: {type: string}
               ok: {type: boolean}
               error: {type: string}
+              apiError: {type: string}
+              web:
+                type: object
+                required: [url, status, message, lines, truncated, observedAt]
+                properties:
+                  url: {type: string, format: uri}
+                  status: {type: string, enum: [captured, restricted, unavailable, api_only]}
+                  message: {type: string}
+                  lines: {type: array, items: {type: string}}
+                  truncated: {type: boolean}
+                  observedAt: {type: string, format: date-time}
               report:
                 type: object
                 required: [summary, fields, alert]

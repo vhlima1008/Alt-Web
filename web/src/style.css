@@ -1,0 +1,50 @@
+@import "tailwindcss";
+@theme inline {
+  --color-background: #0e141c;
+  --color-foreground: #e7eef7;
+  --color-card: #141d28;
+  --color-card-foreground: #e7eef7;
+  --color-border: #29394c;
+  --color-input: #32465b;
+  --color-ring: #64e2cb;
+  --color-primary: #64e2cb;
+  --color-primary-foreground: #101b20;
+  --color-secondary: #233647;
+  --color-secondary-foreground: #d5e8f7;
+  --color-muted: #1b2938;
+  --color-muted-foreground: #a9bed0;
+  --color-accent: #233647;
+  --color-accent-foreground: #eef5fc;
+  --color-destructive: #b74656;
+}
+:root { color-scheme: dark; }
+body { background: var(--color-background); color: var(--color-foreground); }
+main { max-width: 76rem; padding: 1.6rem clamp(1rem, 4vw, 3rem) 4rem; margin: auto; }
+header, .search, .filters, .stats { display: flex; align-items: center; gap: .8rem; }
+header { margin-bottom: 1.2rem; }
+header strong { font-size: 1.5rem; }
+h1 { font-size: 2rem; font-weight: 650; margin: .6rem 0; }
+h3 { font-weight: 650; margin-top: 1rem; }
+.search { justify-content: space-between; }
+.filters, .stats { flex-wrap: wrap; margin: .9rem 0; }
+.filters label { display: flex; align-items: center; gap: .5rem; }
+.filters input:not([type=checkbox]) { width: 5rem; }
+select { padding: .35rem; background: var(--color-card); border: 1px solid var(--color-border); border-radius: .4rem; }
+.stats span { padding: .55rem .8rem; background: var(--color-card); border: 1px solid var(--color-border); border-radius: .5rem; }
+.stats b, a { color: var(--color-primary); }
+a { text-decoration: underline; }
+.grid-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; align-items: start; }
+@media (max-width: 740px) { .grid-two { grid-template-columns: 1fr; } }
+[hidden] { display: none !important; }
+.muted { color: var(--color-muted-foreground); }
+.error { color: #ff9aa8; }
+.warning { color: #ffce86; }
+[role=status]:not(:empty), details, p, dl { margin: .55rem 0; }
+summary { cursor: pointer; }
+dt { color: var(--color-muted-foreground); }
+dl > div { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; padding: .25rem 0; border-bottom: 1px solid var(--color-border); }
+dd { overflow-wrap: anywhere; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; overflow: auto; padding: .55rem; }
+.table { overflow: auto; }
+table { width: 100%; text-align: left; }
+th, td { padding: .55rem; border-bottom: 1px solid var(--color-border); vertical-align: top; }

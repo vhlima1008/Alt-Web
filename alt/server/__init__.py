@@ -15,7 +15,7 @@ from ..core import InputError, catalog, lookup, provider_environment
 MAX_BODY = 16 * 1024
 
 
-def application(tokens):
+def application(tokens, *, web=False):
     if not tokens or any(len(token) < 32 or re.search(r"\s", token) for token in tokens):
         raise ValueError("Configure ALT_API_TOKENS com pelo menos 32 caracteres por token.")
     digests = tuple(sha256(token.encode()).digest() for token in tokens)
@@ -72,7 +72,28 @@ def application(tokens):
                     cves.make_query(query), nvd_key=provider_environment().get("NVD_API_KEY"),
                     index_path=os.getenv("ALT_CVE_INDEX"),
                 ))
+            if web and isinstance(query, dict):
+                from ..core import query_type, subtype
+
+                value = query.get("value")
+                if not isinstance(value, str) or not 1 <= len(value) <= 253:
+                    raise InputError("Indicador inválido.")
+                query = {"value": value, "type": query_type(subtype(value)), "sources": "all"}
             result = lookup(query, provider_environment())
+            if web:
+                from ..core import ip_summary, ip_web
+                from urllib.parse import quote, urlsplit
+
+                for item in result["results"]:
+                    source = ip_web.SOURCES.get(item["source"])
+                    if source:
+                        item["url"] = (source.url.format(ip=quote(value, safe=":")) if result["type"] == "ip"
+                                       else f"https://{urlsplit(source.url).hostname}/")
+                    else:
+                        item["url"] = {"otx": "https://otx.alienvault.com/",
+                                       "urlhaus": "https://urlhaus.abuse.ch/"}.get(item["source"])
+                if result["type"] == "ip":
+                    result["highlights"] = ip_summary.highlights(result["results"], value)
         except (cves.SourceError, wazuh.WazuhError) as error:
             return respond(502, {"message": str(error), "statusCode": 502})
         except InputError as error:

@@ -8,10 +8,10 @@ import json
 import os
 import re
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from . import reports
+from . import ip_web, reports
 
 
 class InputError(ValueError):
@@ -148,14 +148,22 @@ ENGINES = (
 def provider_environment(env=None):
     """Pass only provider credentials through the interface boundary."""
     env = os.environ if env is None else env
-    keys = {engine.key for engine in ENGINES} | {"NVD_API_KEY"}
+    keys = {engine.key for engine in ENGINES} | {"NVD_API_KEY", ip_web.SETTING}
     return {key: env[key] for key in keys if key in env}
 
 
 def catalog(env=None):
     env = os.environ if env is None else env
-    return [{"id": engine.id, "name": engine.name, "accepts": list(engine.accepts),
-             "configured": bool(env.get(engine.key, "").strip())} for engine in ENGINES]
+    entries = {engine.id: {"id": engine.id, "name": engine.name, "accepts": list(engine.accepts),
+                          "configured": bool(env.get(engine.key, "").strip())} for engine in ENGINES}
+    if env.get(ip_web.SETTING) == "true":
+        for key, source in ip_web.SOURCES.items():
+            entry = entries.setdefault(key, {"id": key, "name": source.name, "configured": False,
+                                             "accepts": ["ipv4", "ipv6"] if source.ipv6 else ["ipv4"]})
+            if not source.api_only:
+                entry["web"] = True
+                entry["configured"] = True
+    return list(entries.values())
 
 
 def lookup(query, env=None):
@@ -171,20 +179,30 @@ def lookup(query, env=None):
         raise InputError("Indicador inválido para o tipo informado.")
     if demo and value != "203.0.113.42":
         raise InputError("Use 203.0.113.42 na demonstração.")
-    ids = {engine.id for engine in ENGINES}
+    engines = {engine.id: engine for engine in ENGINES}
+    web_enabled = not demo and kind == "ip" and env.get(ip_web.SETTING) == "true" and ip_web.is_public_ip(value)
+    web_ids = {key for key, source in ip_web.SOURCES.items() if web_enabled and (actual == "ipv4" or source.ipv6)}
+    ids = list(dict.fromkeys([*engines, *(key for key in ip_web.SOURCES if key in web_ids)]))
     if sources == "all":
-        selected = [e for e in ENGINES if actual in e.accepts and (demo or env.get(e.key, "").strip())]
-    elif isinstance(sources, list) and sources and all(isinstance(s, str) and s in ids for s in sources):
-        selected = [e for e in ENGINES if e.id in sources]
+        selected = [key for key in ids if key in web_ids or
+                    (actual in engines[key].accepts and (demo or env.get(engines[key].key, "").strip()))]
+    elif isinstance(sources, list) and sources and all(isinstance(key, str) and key in ids for key in sources):
+        selected = [key for key in ids if key in sources]
     else:
         raise InputError("Selecione fontes válidas ou todas as fontes.")
     if not selected:
         raise InputError("Nenhuma fonte configurada e compatível. Consulte alt sources.")
-    for engine in selected:
-        if actual not in engine.accepts:
-            raise InputError(f"{engine.name} não aceita {actual}.")
-        if not demo and not env.get(engine.key, "").strip():
+    api_engines = []
+    for key in selected:
+        engine = engines.get(key)
+        if engine and actual in engine.accepts and (demo or env.get(engine.key, "").strip()):
+            api_engines.append(engine)
+        elif key not in web_ids:
+            if actual not in engine.accepts:
+                raise InputError(f"{engine.name} não aceita {actual}.")
             raise InputError(f"Configure {engine.key} para {engine.name}.")
+
+    web_selected = [key for key in selected if key in web_ids]
 
     def run(engine):
         source = {"source": engine.id, "name": engine.name}
@@ -200,8 +218,40 @@ def lookup(query, env=None):
         except (OSError, ValueError, TypeError, AttributeError, KeyError):
             return dict(source, ok=False, error="Falha na consulta ao provedor.")
 
-    with ThreadPoolExecutor(max_workers=len(selected)) as pool:
-        results = list(pool.map(run, selected))
+    web, api = {}, {}
+    with ThreadPoolExecutor(max_workers=len(api_engines) + bool(web_selected)) as pool:
+        browser = pool.submit(ip_web.lookup, value, web_selected) if web_selected else None
+        api_calls = [pool.submit(run, engine) for engine in api_engines]
+        for call in api_calls:
+            item = call.result()
+            api[item["source"]] = item
+        if browser:
+            try:
+                web = browser.result()
+            except Exception:
+                web = {
+                    key: ip_web.observation(ip_web.SOURCES[key].url.format(ip=quote(value, safe=":")),
+                                            "unavailable", "Falha na coleta pelo navegador.")
+                    for key in web_selected
+                }
+
+    results = []
+    for key in selected:
+        item = api.get(key)
+        evidence = web.get(key)
+        if evidence:
+            name = ip_web.SOURCES[key].name
+            if evidence["status"] == "captured" and (not item or not item["ok"]):
+                api_error = item.get("error") if item else None
+                item = {"source": key, "name": name, "ok": True, "report": reports.report(
+                    ("grey", "Evidência da página pública"),
+                    "Consulte os detalhes da página para interpretar o resultado.", {})}
+                if api_error:
+                    item["apiError"] = api_error
+            if item is None:
+                item = {"source": key, "name": name, "ok": False, "error": evidence["message"]}
+            item["web"] = evidence
+        results.append(item)
     return {"type": kind, "value": value, "demo": demo,
             "queriedAt": datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
             "results": results}

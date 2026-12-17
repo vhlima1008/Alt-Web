@@ -6,21 +6,19 @@ import unittest
 from unittest.mock import patch
 
 from alt import cves
-from alt.cli import compatible_args, cve_query, parser
 from alt.core import InputError
 
 
 class CveTests(unittest.TestCase):
-    def test_utc_filters_and_aliases(self):
+    def test_utc_filters(self):
         now = datetime(2026, 12, 16, 15, tzinfo=UTC)
-        for args in (["--24h"], ["--since", "24h"]):
-            options = parser().parse_args(compatible_args(["cve", *args]))
-            self.assertEqual(cve_query(options, now).start, datetime(2026, 12, 15, 15, tzinfo=UTC))
-        valid = parser().parse_args(["cve", "--to", "2026-12-16"])
-        self.assertEqual(cve_query(valid, now).end, datetime(2026, 12, 17, tzinfo=UTC))
-        for args in (["--from", "2026-02-30"], ["--since", "2d", "--to", "2026-12-16"]):
+        self.assertEqual(cves.make_query({"since": "24h"}, now).start,
+                         datetime(2026, 12, 15, 15, tzinfo=UTC))
+        self.assertEqual(cves.make_query({"to": "2026-12-16"}, now).end,
+                         datetime(2026, 12, 17, tzinfo=UTC))
+        for options in ({"from": "2026-02-30"}, {"since": "2d", "to": "2026-12-16"}):
             with self.assertRaises(InputError):
-                cve_query(parser().parse_args(["cve", *args]), now)
+                cves.make_query(options, now)
 
     def test_archive_sort_matching_and_limit(self):
         buffer = io.BytesIO()

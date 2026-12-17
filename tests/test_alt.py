@@ -5,7 +5,6 @@ import unittest
 from unittest.mock import patch
 
 from alt import core, reports
-from alt.cli import main
 from alt.server import application
 
 
@@ -49,18 +48,6 @@ class CoreTests(unittest.TestCase):
         self.assertIn("429", result["error"])
         self.assertEqual(reports.otx(0)["alert"]["tone"], "grey")
 
-    def test_cli_json_legacy_and_modes(self):
-        with patch.dict(os.environ, {"ALT_CLI_ENABLED": "true", "ALT_ENV_FILE": ".env.example"}):
-            outputs = []
-            for args in (["lookup", "-i", "203.0.113.42", "--demo", "-j"],
-                         ["-ip", "203.0.113.42", "--demo", "--all-sources", "--json"]):
-                with patch("sys.stdout", new_callable=io.StringIO) as stdout:
-                    self.assertEqual(main(args), 0)
-                    outputs.append(json.loads(stdout.getvalue())["results"])
-            self.assertEqual(outputs[0], outputs[1])
-        with patch.dict(os.environ, {"ALT_CLI_ENABLED": "false", "ALT_ENV_FILE": ".env.example"}):
-            with patch("sys.stderr", new_callable=io.StringIO):
-                self.assertEqual(main(["sources"]), 2)
 
 
 class ServerTests(unittest.TestCase):

@@ -6,7 +6,6 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from alt.cli import main
 from alt.core import cve_index, wazuh, wazuh_correlation
 from alt.server import application
 
@@ -87,7 +86,7 @@ class WazuhTests(TestCase):
         self.assertEqual([row["status"] for row in outcome["results"]], ["WAZUH_DETECTED", "ALT_DETECTED"])
         self.assertEqual(outcome["results"][1]["cve"]["sources"]["cve_project"]["status"], "available")
 
-    def test_authenticated_api_and_local_cli_delegate_to_same_scan(self):
+    def test_authenticated_api_delegates_to_scan(self):
         result = {"agent": AGENT, "status": "partial", "total": 0, "results": []}
         route = "/v1/agents/001/scan"
 
@@ -104,7 +103,4 @@ class WazuhTests(TestCase):
              patch.dict("os.environ", {"ALT_CLI_ENABLED": "true", "ALT_CLI_ENV_FILE": ".env.example"}):
             self.assertEqual(post()[0], "401 Unauthorized")
             self.assertEqual(post(TOKEN), ("200 OK", result))
-            with redirect_stdout(io.StringIO()) as stdout:
-                self.assertEqual(main(["--local", "wazuh", "scan", "--agent", "001", "--json"]), 0)
-            self.assertEqual(json.loads(stdout.getvalue()), result)
-        self.assertEqual(scan.call_count, 2)
+        self.assertEqual(scan.call_count, 1)

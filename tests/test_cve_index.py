@@ -11,7 +11,6 @@ from unittest import TestCase
 from unittest.mock import patch
 from wsgiref.simple_server import WSGIRequestHandler, make_server
 
-from alt.cli import main
 from alt.core import InputError, cve_index, cves
 from alt.core.cve_sources import SourceFailure
 from alt.server import application
@@ -154,21 +153,3 @@ class IndexTests(TestCase):
         new = cves.search(query, index_path=self.path)
         self.assertEqual(new["ref"], SECOND)
         self.assertEqual(new["results"][0]["enrichment"]["selected_cvss"]["score"], 10)
-
-    def test_local_cli_and_remote_http_share_the_index(self):
-        self.bootstrap()
-        server = make_server("127.0.0.1", 0, application([KEY]), handler_class=Quiet)
-        thread = Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        self.addCleanup(thread.join, 2)
-        self.addCleanup(server.server_close)
-        self.addCleanup(server.shutdown)
-        address = f"http://127.0.0.1:{server.server_port}"
-        args = ["cve", "--min-cvss", "9", "--sort", "cvss", "--limit", "1", "-j"]
-        with patch.dict(os.environ, {"ALT_CVE_INDEX": self.path, "ALT_API_KEY": KEY,
-                                     "ALT_CLI_ENABLED": "true", "ALT_CLI_ENV_FILE": ".env.example"}):
-            with redirect_stdout(io.StringIO()) as local:
-                self.assertEqual(main([*args, "--local"]), 0)
-            with redirect_stdout(io.StringIO()) as remote:
-                self.assertEqual(main([*args, "--server-url", address]), 0)
-        self.assertEqual(json.loads(local.getvalue()), json.loads(remote.getvalue()))

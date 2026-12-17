@@ -5,17 +5,16 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "alt-intelligence"
 version = "0.2.0"
-description = "Consultas defensivas de reputação e CVEs via CLI e HTTP"
+description = "Consultas defensivas de reputação e CVEs via Web e HTTP"
 requires-python = ">=3.11"
-dependencies = ["python-dotenv>=1,<2", "rich>=13,<15"]
+dependencies = ["python-dotenv>=1,<2"]
 
 [project.optional-dependencies]
 server = ["waitress>=3,<4"]
-tui = ["textual>=8,<9"]
+web = ["playwright>=1.51,<2"]
 
 [project.scripts]
-alt = "alt.cli:main"
-alt-server = "alt.server:main"
+alt-web = "alt.web.__main__:main"
 
 [tool.setuptools.packages.find]
 include = ["alt", "alt.*"]
